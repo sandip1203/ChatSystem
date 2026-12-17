@@ -1,22 +1,40 @@
+from pathlib import Path
+
 from fastapi import FastAPI
-from langchain_openai import ChatOpenAI
-from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
 from src.core.config import settings
+from src.router.chat import router as chat_router
 
-app = FastAPI()
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+app = FastAPI(title=settings.APP_NAME, debug=settings.DEBUG)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(chat_router, prefix=settings.API_V1_PREFIX)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
-class ChatRequest(BaseModel):
-    a: str
+@app.get("/", include_in_schema=False)
+async def index():
+    return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.post("/")
-async def read_root(request: ChatRequest):
-    llm = ChatOpenAI(
-        openai_api_key=settings.OPENROUTER_API_KEY.get_secret_value(),
-        base_url="https://openrouter.ai/api/v1",
-        model="openai/gpt-4.1-mini",
-        max_tokens=1000
-    )
-    ans = await llm.ainvoke(request.a)
-    return ans.content
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
