@@ -1,17 +1,27 @@
-from pathlib import Path
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
-from src.core.config import settings
-from src.router.chat import router as chat_router
+from app.api.router import api_router
+from app.core.config import settings
+from app.core.response_exception_handler import register_response_handlers
+from app.database.connection import check_db_connection, create_tables
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-app = FastAPI(title=settings.APP_NAME, debug=settings.DEBUG)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Start Chatbot Api")
+    check_db_connection()
+    create_tables()
+    yield
+    print("Shuting down chatbot api")
 
+
+# Leave debug=False so Starlette invokes our JSON general_exception_handler
+app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
+
+register_response_handlers(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -20,18 +30,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(chat_router, prefix=settings.API_V1_PREFIX)
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-
-@app.get("/", include_in_schema=False)
-async def index():
-    return FileResponse(STATIC_DIR / "index.html")
-
-
-@app.get("/health")
-async def health():
-    return {"status": "ok"}
+app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
 
 if __name__ == "__main__":
