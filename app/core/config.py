@@ -17,7 +17,11 @@ class Settings(BaseSettings):
 
     # OPENROUTER CONFIG
     OPENROUTER_API_KEY: SecretStr
-    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    OPENROUTER_BASE_URL: str 
+    OPENROUTER_MODEL_NAME: str
+    OPENROUTER_EMBEDDING_MODEL_NAME: str
+    MAX_TOKENS:int
+    
     
 
     # CORS CONFIG
